@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AirtimeFlow Ultimate</title>
+    <style>
+        :root { --p: #2563eb; --s: #10b981; --bg: #f8fafc; --wa: #25d366; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; padding-bottom: 90px; }
+        .header { background: var(--p); color: white; padding: 20px; text-align: center; cursor: pointer; }
+        .container { padding: 15px; max-width: 500px; margin: auto; }
+        .card { background: white; padding: 20px; border-radius: 20px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 15px; }
+        input, select, button { width: 100%; padding: 12px; margin: 8px 0; border-radius: 10px; border: 1px solid #e2e8f0; font-size: 14px; box-sizing: border-box; }
+        button { background: var(--p); color: white; border: none; font-weight: bold; cursor: pointer; }
+        .nav-bar { position: fixed; bottom: 0; width: 100%; background: white; display: flex; padding: 12px 0; border-top: 1px solid #ddd; z-index: 1000; }
+        .nav-item { flex: 1; text-align: center; font-size: 11px; color: #64748b; }
+        .nav-item.active { color: var(--p); font-weight: bold; }
+        #calc { text-align: center; font-size: 28px; font-weight: 800; color: var(--s); margin: 10px 0; }
+        .status-badge { padding: 4px 10px; border-radius: 15px; font-size: 10px; font-weight: bold; }
+        .verified { background: #dcfce7; color: #166534; }
+        .pending { background: #fff4e5; color: #b45309; }
+        .hist-item { font-size: 11px; padding: 12px; border-bottom: 1px solid #f1f5f9; display: flex; justify-content: space-between; align-items: center; }
+        label { font-size: 10px; font-weight: bold; color: #64748b; text-transform: uppercase; display: block; margin-top: 10px; }
+        .hidden { display: none !important; }
+        .wa-btn { background: var(--wa) !important; color: white; text-decoration: none; display: flex; align-items: center; justify-content: center; padding: 14px; border-radius: 10px; font-weight: bold; margin-top: 10px; }
+    </style>
+</head>
+<body>
+
+<div class="header" onclick="checkAdminSecret()">
+    <h3 style="margin:0">AirtimeFlow</h3>
+    <p style="font-size:10px; margin:0; opacity:0.8;">Zero-Delay Liquidation</p>
+</div>
+
+<div class="container">
+    <div id="tab-home">
+        <div class="card" id="mainTradeCard">
+            <label>Amount (₦)</label>
+            <input type="number" id="amt" placeholder="Enter amount">
+            <div id="calc">₦0.00</div>
+            <label>Network</label>
+            <select id="net"><option value="MTN">MTN</option><option value="AIRTEL">Airtel</option><option value="GLO">Glo</option></select>
+            <button onclick="processTrade()" id="tradeBtn">Convert to Cash</button>
+        </div>
+        <div id="transferStep" class="card hidden" style="text-align:center; border:2px dashed var(--s);">
+            <p style="color:var(--s); font-weight:bold;">ORDER CREATED</p>
+            <a id="dialLink" href="#" style="background:var(--s); color:white; padding:15px; display:block; border-radius:10px; text-decoration:none; font-weight:bold;">⚡ TAP TO TRANSFER</a>
+            <p style="font-size:11px; margin-top:10px; color:gray;">After sending, your funds will be paid into your verified bank account.</p>
+            <a id="waSupport" href="#" target="_blank" class="wa-btn">💬 Chat with Support</a>
+        </div>
+    </div>
+
+    <div id="tab-profile" class="hidden">
+        <div class="card">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+                <h4 style="margin:0">My Profile</h4>
+                <span id="vStat" class="status-badge pending">New User</span>
+            </div>
+            <label>Login Phone</label>
+            <input type="tel" id="uPhone" placeholder="080XXXXXXXX" onchange="loadProfile()">
+            <label>Full Legal Name</label><input type="text" id="uName">
+            <label>KYC (BVN & NIN)</label>
+            <input type="number" id="uBVN" placeholder="BVN"><input type="number" id="uNIN" placeholder="NIN">
+            <label>Withdrawal Bank</label>
+            <select id="uBank"><option value="058">GTBank</option><option value="999992">OPay</option><option value="50211">Kuda</option><option value="999991">PalmPay</option></select>
+            <input type="number" id="uAcc" placeholder="Account Number">
+            <button onclick="saveProfile()" id="saveBtn">Save Profile Details</button>
+        </div>
+        <div class="card">
+            <h4 style="margin:0 0 10px 0">Transaction History</h4>
+            <div id="userHistoryBox" style="max-height: 200px; overflow-y: auto;">Enter phone to view history</div>
+        </div>
+    </div>
+
+    <div id="tab-admin" class="hidden">
+        <div id="adminLogin" class="card">
+            <input type="password" id="adminPass" placeholder="Master Access Key">
+            <button onclick="adminAuth()">Open Control Center</button>
+        </div>
+        <div id="adminPanel" class="hidden">
+            <div class="card" style="background:#f1f5f9;">
+                <h4 style="margin:0">Admin Control Center</h4>
+                <label>Auto-Payout (Paystack)</label><select id="setAuto"><option value="OFF">OFF</option><option value="ON">ON</option></select>
+                <label>Manual Payout Button</label><select id="setPayBtn"><option value="ON">VISIBLE</option><option value="OFF">HIDDEN</option></select>
+                <label>Smeplug Webhook</label><select id="setSme"><option value="OFF">OFF</option><option value="ON">ON</option></select>
+                <label>Rate (0.80 = 80%)</label><input type="number" id="setRate" step="0.01">
+                <label>Min Trade (₦)</label><input type="number" id="setMin">
+                <label>Admin Receive Number</label><input type="text" id="setSim">
+                <label>Support WhatsApp</label><input type="text" id="setWA">
+                <label>MTN Transfer Code</label><input type="text" id="setMtn">
+                <label>Airtel Transfer Code</label><input type="text" id="setAirtel">
+                <label>Glo Transfer Code</label><input type="text" id="setGlo">
+                <label>Paystack Secret Key</label><input type="password" id="setPsKey">
+                <label>Smeplug API Key</label><input type="password" id="setSmeKey">
+                <button onclick="updateSettings()" style="background:black;">Save Global Settings</button>
+            </div>
+            <div id="adminKyc"></div>
+            <div id="adminTrades"></div>
+        </div>
+    </div>
+</div>
+
+<div class="nav-bar">
+    <div class="nav-item active" onclick="showTab('home', this)">🏠<br>Home</div>
+    <div class="nav-item" onclick="showTab('profile', this)">👤<br>Profile</div>
+</div>
+
+<script>
+    const SCRIPT_URL = "https://script.google.com/macros/s/AKfycbyzA9wVnra3JwLIfhtPR5QX6u7o1czfxEubwOrkWn42Mg1_hNRrgRa-TJFZq_WBS0brdQ/exec"; 
+    let CONF = {}; let USER = null; let clicks = 0;
+
+    function loadConfig() { fetch(SCRIPT_URL).then(r => r.json()).then(d => { CONF = d; }); }
+    loadConfig();
+
+    function showTab(t, el) {
+        ['home','profile','admin'].forEach(x => document.getElementById('tab-'+x).classList.add('hidden'));
+        document.getElementById('tab-'+t).classList.remove('hidden');
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        if(el) el.classList.add('active');
+    }
+
+    document.getElementById('amt').oninput = e => {
+        document.getElementById('calc').innerText = "₦" + (e.target.value * (CONF.rate || 0.8)).toLocaleString();
+    };
+
+    function loadProfile() {
+        const ph = document.getElementById('uPhone').value;
+        if(ph.length < 10) return;
+        fetch(SCRIPT_URL + "?action=getProfile&phone=" + ph).then(r => r.json()).then(d => {
+            if(d.profile) {
+                USER = d.profile;
+                document.getElementById('uName').value = USER.name; document.getElementById('uBVN').value = USER.bvn;
+                document.getElementById('uNIN').value = USER.nin; document.getElementById('uBank').value = USER.bank;
+                document.getElementById('uAcc').value = USER.acc; document.getElementById('vStat').innerText = USER.status;
+                document.getElementById('vStat').className = "status-badge " + (USER.status==='Verified'?'verified':'pending');
+            }
+            document.getElementById('userHistoryBox').innerHTML = d.history.length > 1 ? d.history.slice(1).reverse().map(h => `<div class='hist-item'><span>ID: ${h[1]}<br><small>${h[4]}</small></span><span>₦${h[6]}<br><small>${h[8]}</small></span></div>`).join('') : "No transactions found.";
+        });
+    }
+
+    function saveProfile() {
+        const ph = document.getElementById('uPhone').value;
+        if(!ph) return alert("Enter Phone Number");
+        const fd = new FormData(); fd.append("action", "saveProfile"); fd.append("phone", ph);
+        fd.append("fullName", document.getElementById('uName').value); fd.append("bvn", document.getElementById('uBVN').value);
+        fd.append("nin", document.getElementById('uNIN').value); fd.append("bankCode", document.getElementById('uBank').value);
+        fd.append("accNum", document.getElementById('uAcc').value);
+        fetch(SCRIPT_URL, { method: "POST", body: fd }).then(() => { alert("Saved! Admin will verify your profile."); loadProfile(); });
+    }
+
+    function processTrade() {
+        if(!USER || USER.status !== 'Verified') return alert("Profile must be Verified by Admin first!");
+        const amt = document.getElementById('amt').value;
+        if(amt < CONF.minAmt) return alert("Min trade is ₦"+CONF.minAmt);
+        
+        const fd = new FormData(); fd.append("action", "submitTrade"); fd.append("phone", document.getElementById('uPhone').value);
+        fd.append("name", USER.name); fd.append("amount", amt); fd.append("payout", amt * CONF.rate);
+        fd.append("network", document.getElementById('net').value); fd.append("bankInfo", USER.bank + "," + USER.acc);
+        
+        fetch(SCRIPT_URL, { method: "POST", body: fd }).then(r=>r.json()).then(d => {
+            let n = document.getElementById('net').value;
+            let code = (n==="MTN")?CONF.mtnCode : (n==="AIRTEL")?CONF.airtelCode : CONF.gloCode;
+            document.getElementById('dialLink').href = "tel:" + encodeURIComponent(code.replace("{sim}", CONF.adminPhone).replace("{amt}", amt));
+            document.getElementById('waSupport').href = `https://wa.me/${CONF.waPhone}?text=Hello, I just sent airtime. Trade ID: ${d.id}`;
+            document.getElementById('mainTradeCard').classList.add('hidden'); document.getElementById('transferStep').classList.remove('hidden');
+        });
+    }
+
+    function checkAdminSecret() { clicks++; if(clicks === 5) showTab('admin'); setTimeout(()=>clicks=0, 2000); }
+
+    function adminAuth() {
+        const p = document.getElementById('adminPass').value;
+        fetch(SCRIPT_URL + "?id=" + p).then(r => r.json()).then(res => {
+            if(!res.config) return alert("Wrong Password");
+            document.getElementById('adminLogin').classList.add('hidden'); document.getElementById('adminPanel').classList.remove('hidden');
+            const c = res.config;
+            document.getElementById('setAuto').value = c.autoPay; document.getElementById('setPayBtn').value = c.payoutBtn;
+            document.getElementById('setRate').value = c.rate; document.getElementById('setMin').value = c.minAmt;
+            document.getElementById('setSim').value = c.adminPhone; document.getElementById('setWA').value = c.waPhone;
+            document.getElementById('setMtn').value = c.mtnCode; document.getElementById('setAirtel').value = c.airtelCode;
+            document.getElementById('setGlo').value = c.gloCode; document.getElementById('setPsKey').value = c.paystackKey;
+            document.getElementById('setSmeKey').value = c.smeKey;
+            
+            document.getElementById('adminKyc').innerHTML = "<h4>Pending KYC</h4>" + res.kyc.slice(1).filter(r=>r[8]==='Pending').map(r=>`<div class='card'>${r[2]} (${r[1]})<button onclick="apprKYC('${r[1]}')">Verify User</button></div>`).join('');
+            document.getElementById('adminTrades').innerHTML = "<h4>Recent Trades</h4>" + res.trades.slice(1).reverse().map(r=>`<div class='card'>${r[1]} - ₦${r[6]} - <b>${r[8]}</b> ${c.payoutBtn==='ON'?`<button onclick="manPay('${r[1]}','${r[6]}','${r[7]}')">PAY NOW</button>`:''}</div>`).join('');
+        });
+    }
+
+    function updateSettings() {
+        const fd = new FormData(); fd.append("action", "saveSettings"); fd.append("password", document.getElementById('adminPass').value);
+        fd.append("autoPay", document.getElementById('setAuto').value); fd.append("payoutBtn", document.getElementById('setPayBtn').value);
+        fd.append("rate", document.getElementById('setRate').value); fd.append("minAmt", document.getElementById('setMin').value);
+        fd.append("adminPhone", document.getElementById('setSim').value); fd.append("waPhone", document.getElementById('setWA').value);
+        fd.append("mtn", document.getElementById('setMtn').value); fd.append("airtel", document.getElementById('setAirtel').value);
+        fd.append("glo", document.getElementById('setGlo').value); fd.append("psKey", document.getElementById('setPsKey').value);
+        fd.append("smeKey", document.getElementById('setSmeKey').value); fd.append("smeActive", "ON");
+        fetch(SCRIPT_URL, { method: "POST", body: fd }).then(() => alert("All changes saved!"));
+    }
+
+    function apprKYC(ph) { const fd = new FormData(); fd.append("action", "approveKYC"); fd.append("password", document.getElementById('adminPass').value); fd.append("targetPhone", ph); fetch(SCRIPT_URL, { method: "POST", body: fd }).then(() => adminAuth()); }
+    function manPay(id, amt, bank) { const b = bank.split(","); const fd = new FormData(); fd.append("action", "payoutNow"); fd.append("password", document.getElementById('adminPass').value); fd.append("id", id); fd.append("amount", amt); fd.append("bankCode", b[0]); fd.append("accNum", b[1]); fetch(SCRIPT_URL, { method: "POST", body: fd }).then(r=>r.text()).then(t=>alert(t)); }
+</script>
+</body>
+</html>
